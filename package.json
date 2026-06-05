@@ -1,0 +1,14 @@
+{
+  "name": "demo-observalididad-pruebas",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node backend/server.js",
+    "soak": "k6 run backend/soak-test.js"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.0.4",
+    "hono": "^4.12.23",
+    "prom-client": "^15.1.3"
+  }
+}

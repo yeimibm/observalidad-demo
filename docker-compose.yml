@@ -1,0 +1,62 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - RANDOM_ERROR_RATE=0.3
+      - MEMORY_LEAK_CHUNK_KB=64
+    networks:
+      - monitoring-network
+
+  prometheus:
+    image: prom/prometheus:latest
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-remote-write-receiver
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+    networks:
+      - monitoring-network
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_DEFAULT_THEME=light
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning
+      - ./grafana/dashboards:/var/lib/grafana/dashboards
+    networks:
+      - monitoring-network
+
+  k6:
+    image: grafana/k6:latest
+    profiles:
+      - loadtest
+    depends_on:
+      - api
+      - prometheus
+    environment:
+      - BASE_URL=http://api:3000
+      - K6_PROMETHEUS_RW_SERVER_URL=http://prometheus:9090/api/v1/write
+      - K6_PROMETHEUS_RW_TREND_STATS=avg,p(95),min,max
+      - K6_PROMETHEUS_RW_PUSH_INTERVAL=5s
+    volumes:
+      - ./backend/soak-test.js:/scripts/soak-test.js:ro
+      - ./reports:/results
+    command: run -o experimental-prometheus-rw /scripts/soak-test.js
+    networks:
+      - monitoring-network
+
+networks:
+  monitoring-network:
+    driver: bridge
